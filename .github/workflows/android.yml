@@ -1,0 +1,52 @@
+name: Android APK
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  export:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Godot and Android export template
+        shell: bash
+        run: |
+          set -euo pipefail
+          url=https://github.com/godotengine/godot/releases/download/4.4.1-stable
+          curl -fsSL --retry 3 "$url/Godot_v4.4.1-stable_linux.x86_64.zip" -o /tmp/editor.zip
+          unzip -q /tmp/editor.zip -d /tmp
+          sudo install /tmp/Godot_v4.4.1-stable_linux.x86_64 /usr/local/bin/godot
+          curl -fsSL --retry 3 "$url/Godot_v4.4.1-stable_export_templates.tpz" -o /tmp/templates.zip
+          dest="$HOME/.local/share/godot/export_templates/4.4.1.stable"
+          mkdir -p "$dest" "$HOME/.config/godot" "$HOME/.android" build
+          unzip -j -q /tmp/templates.zip templates/android_debug.apk -d "$dest"
+          if [ ! -e "$HOME/.android/debug.keystore" ]; then
+            keytool -genkeypair -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug"
+          fi
+          cat > "$HOME/.config/godot/editor_settings-4.4.tres" <<SETTINGS
+          [gd_resource type="EditorSettings" format=3]
+          [resource]
+          export/android/android_sdk_path = "$ANDROID_HOME"
+          export/android/java_sdk_path = "$JAVA_HOME_17_X64"
+          export/android/debug_keystore = "$HOME/.android/debug.keystore"
+          export/android/debug_keystore_user = "androiddebugkey"
+          export/android/debug_keystore_pass = "android"
+          SETTINGS
+      - name: Export and verify APK
+        run: |
+          set -euo pipefail
+          godot --headless --editor --import
+          godot --headless --export-debug Android build/LastStop.apk
+          bt=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1 | xargs dirname)
+          "$bt/apksigner" verify --verbose build/LastStop.apk
+          "$bt/aapt" dump badging build/LastStop.apk | head -n 12 || true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: LastStop-Android
+          path: build/LastStop.apk
+      - name: Publish download
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "build-${GITHUB_RUN_NUMBER}-${GITHUB_RUN_ATTEMPT}" build/LastStop.apk --target "$GITHUB_SHA" --title "Last Stop · Android build ${GITHUB_RUN_NUMBER}" --notes "Offline first-person horror game. Debug-signed Android APK for ARM devices."
