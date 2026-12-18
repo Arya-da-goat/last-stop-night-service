@@ -84,11 +84,6 @@ for z in range(-22,24,6):
         box(3.95,y,z,w,h,w,'d5a45f' if y==1.48 else '506364')
     box(0,4.27,z,10,.25,.27,'536568')
     box(-.4,4.10,z,2.66,.12,.32,'263b40')
-    # Polished window dividers, painted pinstripes and warm interior transoms.
-    for dz in (-2.28,-1.16,1.16,2.28):
-        box(5.877,1.48,z+dz,.023,.035,.84,'85ac9e',lit=True)
-        box(5.87,1.5,z+dz,.02,.72,.035,'657879')
-    box(5.93,.85,z,.035,.035,5.95,'f9c676')
 for z,slot in [(-21,7),(-15,6),(-9,5),(-4,9),(3,8),(9,5),(16,6),(21,7)]:
     wall_panel(z,2.42,1.16 if slot==9 else 1.6,1.16 if slot==9 else 1.44,slot)
 for z in [-18,0,16]:
@@ -105,7 +100,7 @@ def read_model(name):
         off=begin+v.get('byteOffset',0)+a.get('byteOffset',0)
         return [struct.unpack_from('<'+fmt,b,off+k*stride) for k in range(a['count'])]
     ret=[]
-    sc=doc['nodes'][0]['scale']
+    sc=doc['nodes'][0].get('scale',[1,1,1])
     for prim in doc['meshes'][0]['primitives']:
         pos=[tuple(a*b for a,b in zip(p,sc)) for p in values(prim['attributes']['POSITION'])]
         normals=[tuple(a/b for a,b in zip(n,sc)) for n in values(prim['attributes']['NORMAL'])]
@@ -146,7 +141,8 @@ def save(i,g):
             a['min']=[min(data[k::dim]) for k in range(dim)];a['max']=[max(data[k::dim]) for k in range(dim)]
         access.append(a);return len(access)-1
     attrs={'POSITION':write(g.pos,'VEC3',5126,'f',3,bounds=True),'TEXCOORD_0':write(g.uv,'VEC2',5126,'f',2),'COLOR_0':write(g.col,'VEC4',5121,'B',4,True)}
-    indices=write(g.idx,'SCALAR',5123,'H',1)
+    wide=max(g.idx)>65535
+    indices=write(g.idx,'SCALAR',5125 if wide else 5123,'I' if wide else 'H',1)
     doc=dict(asset=dict(version='2.0'),extensionsUsed=['KHR_materials_unlit'],scene=0,scenes=[dict(nodes=[0])],nodes=[dict(mesh=0,name='PlatformCell'+str(i))],meshes=[dict(primitives=[dict(attributes=attrs,indices=indices,material=0)])],materials=[dict(name='PlatformAtlas',extensions={'KHR_materials_unlit':{}},pbrMetallicRoughness=dict(baseColorTexture=dict(index=0),metallicFactor=0))],textures=[dict(source=0)],images=[dict(uri='station_atlas.jpg')],buffers=[dict(byteLength=len(binary))],bufferViews=views,accessors=access)
     j=json.dumps(doc,separators=(',',':')).encode();j+=b' '*(-len(j)%4);binary+=b'\0'*(-len(binary)%4)
     total=28+len(j)+len(binary)

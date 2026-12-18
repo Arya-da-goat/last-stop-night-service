@@ -19,3 +19,7 @@ The four platform cells share a material atlas. Original Blender meshes, tiled w
 To rebuild assets after editing: run the Blender script above, then `python tools/bake_platform.py`. To regenerate the artwork, run `python tools/station_atlas.py` with Pillow and DejaVu fonts installed. `python tools/bake_cues.py` rebuilds the sound files. The checked-in assets are ready to import directly in Godot.
 
 The build renders three fixed camera views of version 1.0 and the current commit with software OpenGL at 960 × 540. The Actions log records median draw calls, median frame time and 95th-percentile frame time over 100 frames per shot after warmup. Measurements apply to that runner. The APK uses a release-mode engine with a development signature.
+
+## Model collection · version 1.2
+
+[Open the model sheet](images/StationModels.jpg) or download the [editable Blender file](https://github.com/Arya-da-goat/last-stop-night-service/releases/latest/download/StationModels.blend). The master scene keeps separately editable parts and named collections. The game uses joined geometry for the inspector and bakes the carriage, bench and ticket validator into the platform cells. CI rebuilds the models and their studio renders when the modelling scripts change.
