@@ -1,10 +1,10 @@
-# Last Stop · Night Service
+# Last Stop · Dead Air
 
-A short original first-person horror game for Android. The clock at Kestrel Quay reads 00:13. Punch your ticket at three machines and board the last train. An inspection bell sounds before the lights turn amber. Release the movement pad while the inspector watches. Looking around is safe.
+Mara has been missing for thirty years. At 00:13 she calls you from the closed station where your dad once counted twelve passengers and filed a report for eleven.
 
-[Download the Android APK](https://github.com/Arya-da-goat/last-stop-night-service/releases/latest/download/LastStop.apk)
+[Download LastStop.apk](https://github.com/Arya-da-goat/last-stop-night-service/releases/latest/download/LastStop.apk)
 
-Play in landscape. Drag the left half to move and the right half to look. Use Punch or Board near the amber destination. On desktop use WASD, mouse or arrow keys, E to interact, and Esc to pause.
+Move with the left thumb and look with the right. Tune Mara’s receiver, operate the signal interlock, search the platform by her description and choose what to do with the master recording. Walking softly lets you cross a lit platform during an inspection. Getting caught returns you to your most recent completed objective. Desktop controls are WASD, mouse look, E to interact, C to toggle soft steps and Escape to pause.
 
 ## Development
 

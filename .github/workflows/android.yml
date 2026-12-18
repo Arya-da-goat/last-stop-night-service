@@ -39,7 +39,7 @@ jobs:
       - name: Check Blender asset sources
         id: models
         run: |
-          if git diff --quiet HEAD^ HEAD -- .github/workflows/android.yml tools/model_station.py tools/bake_platform.py tools/render_models.py tools/model_sheet.py; then
+          if git diff --quiet HEAD^ HEAD -- tools/model_station.py tools/bake_platform.py tools/render_models.py tools/model_sheet.py; then
             echo "changed=false" >> "$GITHUB_OUTPUT"
           else
             echo "changed=true" >> "$GITHUB_OUTPUT"
@@ -93,6 +93,8 @@ jobs:
           bt=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1 | xargs dirname)
           "$bt/apksigner" verify --verbose build/LastStop.apk
           "$bt/aapt" dump badging build/LastStop.apk | head -n 12 || true
+          sudo apt-get install -y -qq python3-pil
+          /usr/bin/python3 tools/verify_brand.py build/LastStop.apk "$bt/aapt"
       - uses: actions/upload-artifact@v4
         with:
           name: LastStop-Android
@@ -110,4 +112,4 @@ jobs:
       - name: Publish download
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "build-${GITHUB_RUN_NUMBER}-${GITHUB_RUN_ATTEMPT}" build/LastStop.apk tools/StationModels.blend images/StationModels.jpg "$RUNNER_TEMP/station-shots/platform.png" --target "$(git rev-parse HEAD)" --title "Last Stop · Android build ${GITHUB_RUN_NUMBER}" --notes "Offline first-person horror game. Version 1.2. Release-mode Android APK with a development signature for ARM devices."
+        run: gh release create "build-${GITHUB_RUN_NUMBER}-${GITHUB_RUN_ATTEMPT}" build/LastStop.apk tools/StationModels.blend images/StationModels.jpg "$RUNNER_TEMP/station-shots/platform.png" "$RUNNER_TEMP/station-shots/title.png" --target "$(git rev-parse HEAD)" --title "Last Stop · Android build ${GITHUB_RUN_NUMBER}" --notes "Offline first-person horror game. Dead Air, version 2.0. Release-mode Android APK with a development signature for ARM devices."

@@ -6,8 +6,8 @@ const SAMPLES = {"step": preload("res://audio/step.wav"), "bell": preload("res:/
 	"watch": preload("res://audio/watch.wav"), "punch": preload("res://audio/punch.wav"),
 	"end": preload("res://audio/end.wav")}
 const INSPECTOR = preload("res://art/inspector.glb")
-const ROUTE = [Vector3(-3,0,0),Vector3(2,0,-19),Vector3(-3,0,17),Vector3(3,0,-6)]
-const NAMES = ["01   TICKET HALL","02   SIGNAL BOX","03   LOST PROPERTY","04   BOARD NIGHT SERVICE"]
+const ROUTE = [Vector3(-3,0,0),Vector3(2,0,-19),Vector3(-3.9,0,11),Vector3(3,0,-6)]
+const NAMES = ["Find Mara’s receiver","Restore the pier route","Find the red master tape","Reach the departure lever"]
 const GREEN = Color("#a9ffda")
 const AMBER = Color("#ffbd72")
 const INK = Color("#102026")
@@ -45,6 +45,19 @@ var cue = -1
 var audio = AudioStreamPlayer.new()
 
 var materials = {}
+var crest = TextureRect.new()
+var console = preload("res://dispatch.gd").new()
+var creep = Button.new()
+var sneaking = false
+var tape = Node3D.new()
+var route_lights: Array[MeshInstance3D] = []
+var passengers = MultiMeshInstance3D.new()
+var final_choice = 0
+var final_time = 0.0
+var return_point = Vector3.ZERO
+const BENCHES = [-13,5,11]
+const WORLD_LABELS = ["RADIO DESK","SIGNAL INTERLOCK","LOST PROPERTY"]
+
 
 func material(color:String, glow:bool=false) -> StandardMaterial3D:
 	var key = color + str(glow)
@@ -86,8 +99,44 @@ func build_platform():
 	for z in [-13,5,11]:
 		obstacles.append(Rect2(-4.59,z-1.4,1.34,2.8))
 	for i in range(3):
-		sign3(NAMES[i],ROUTE[i]+Vector3(0,2.12,0),0,.0045)
-		obstacles.append(Rect2(ROUTE[i].x-.61,ROUTE[i].z-.51,1.22,1.02))
+		if i<2: sign3(WORLD_LABELS[i],ROUTE[i]+Vector3(0,2.3,0),0,.0045)
+		var machine:Vector3=Vector3(-3,0,17) if i==2 else ROUTE[i]
+		obstacles.append(Rect2(machine.x-.61,machine.z-.51,1.22,1.02))
+	build_story_props()
+
+func prop(parent:Node3D, pos:Vector3, size:Vector3, tint:String) -> MeshInstance3D:
+	var n=MeshInstance3D.new()
+	var m=BoxMesh.new()
+	m.size=size
+	n.mesh=m
+	n.material_override=material(tint)
+	parent.add_child(n)
+	n.position=pos
+	return n
+
+func build_story_props():
+	var crowd=MultiMesh.new()
+	crowd.transform_format=MultiMesh.TRANSFORM_3D
+	crowd.mesh=preload("res://apparition.gd").passenger()
+	crowd.instance_count=12
+	for i in 12:
+		var pos=Vector3(3.82,0,-6.9) if i==0 else Vector3(1.2+(i%3)*.8,0,-9.5-i*1.15)
+		crowd.set_instance_transform(i,Transform3D(Basis().scaled(Vector3.ONE*(1.0+(i%4)*.055)),pos))
+	crowd.visible_instance_count=0
+	passengers.multimesh=crowd
+	add_child(passengers)
+	sign3("LOST PROPERTY",Vector3(-3,2.25,17),0,.005)
+	var radio=prop(self,ROUTE[0]+Vector3(0,1.84,0),Vector3(.56,.32,.35),"294d50")
+	prop(radio,Vector3(.13,.32,-.06),Vector3(.018,.4,.018),"d7cda7")
+	prop(radio,Vector3(0,.04,.17),Vector3(.42,.075,.02),"d7cda7")
+	for i in 6: prop(radio,Vector3(-.19+i*.046,-.065,.17),Vector3(.018,.07,.02),"17262a")
+	for i in 3:
+		var n=prop(self,ROUTE[1]+Vector3(-.20+i*.20,1.78,.03),Vector3(.125,.14,.14),"464d4c")
+		route_lights.append(n)
+	add_child(tape)
+	tape.position=ROUTE[2]+Vector3(.19,.56,0)
+	prop(tape,Vector3.ZERO,Vector3(.19,.055,.32),"d95c45")
+	for z in [-.08,.08]:prop(tape,Vector3(0,.032,z),Vector3(.065,.01,.065),"fff0c7")
 
 func model(scene:PackedScene, at:Vector3, angle:float=0) -> Node3D:
 	var node = scene.instantiate()
@@ -139,7 +188,7 @@ func _ready():
 	add_child(audio)
 	build_ui()
 	reset_run()
-	overlay("menu","LAST STOP","Your ticket has three empty punches. The last train leaves from Kestrel Quay.\nFind the amber markers. When the inspector checks the platform, stand still.","ENTER THE STATION")
+	overlay("menu","LAST STOP","Dad kept a key to a station that closed in 1986. Tonight its radio calls you by name. It’s Mara, your missing sister. She says the inspector is about to count the passengers again.","ANSWER THE CALL")
 
 func sound(key:String):
 	audio.stream=SAMPLES[key]
@@ -213,18 +262,44 @@ func build_ui():
 	var tag=Label.new()
 	layout(tag,panel,Vector4(.1,.12,.9,.21),Vector4.ZERO)
 	label(tag,17,AMBER)
-	tag.text="KESTREL QUAY     /     NIGHT SERVICE     •     00:13"
+	tag.text="       DEAD AIR     /     KESTREL QUAY     •     00:13"
+	var logo=TextureRect.new()
+	logo.texture=preload("res://brand/emblem.png")
+	logo.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+	logo.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	layout(logo,panel,Vector4(.1,.12,.1,.12),Vector4(-9,-5,21,31))
+	crest.texture=preload("res://brand/emblem.png")
+	crest.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+	crest.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	crest.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	layout(crest,panel,Vector4(.70,.23,.94,.69),Vector4.ZERO)
 	layout(title,panel,Vector4(.1,.23,.94,.43),Vector4.ZERO)
 	label(title,58,Color("#f2eeda"))
-	layout(story,panel,Vector4(.1,.43,.9,.72),Vector4.ZERO)
+	layout(story,panel,Vector4(.1,.43,.68,.74),Vector4.ZERO)
 	label(story,20,Color("#c4d8d5"))
 	story.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	layout(start,panel,Vector4(.1,.74,.1,.74),Vector4(0,0,280,60))
 	button(start)
 	start.pressed.connect(begin)
+	layout(creep,ui,Vector4(1,1,1,1),Vector4(-315,-105,-189,-34))
+	button(creep)
+	creep.text="Walk softly"
+	creep.pressed.connect(toggle_creep)
+	ui.move_child(panel,-1)
+	ui.add_child(console)
+	console.closed.connect(leave_console)
+	console.completed.connect(complete_console)
 
 func reset_run():
 	stage=0
+	console.frequency=3
+	console.circuit=0
+	console.voice.stop()
+	sneaking=false
+	creep.text="Walk softly"
+	tape.show()
+	passengers.multimesh.visible_instance_count=0
+	for n in route_lights:n.material_override=material("464d4c")
 	elapsed=0
 	cycle=0
 	noise=0
@@ -243,7 +318,8 @@ func update_target():
 	target.position=ROUTE[stage]+Vector3(0,2.75,0)
 	target.text="◇  %02d" % (stage+1)
 	objective.text=NAMES[stage]
-	act.text="BOARD" if stage==3 else "PUNCH"
+	act.text=["Tune radio","Work levers","Search bench","Decide"][stage]
+	target.visible=stage!=2
 
 func overlay(s:String,heading:String,body:String,action:String):
 	state=s
@@ -251,40 +327,107 @@ func overlay(s:String,heading:String,body:String,action:String):
 	right_id=-1
 	axis=Vector2.ZERO
 	panel.show()
-	for widget in [objective,info,direction,act,pause_btn,stick]: widget.hide()
+	for widget in [objective,info,direction,act,pause_btn,stick,creep]: widget.hide()
+	crest.visible=s=="menu"
+	story.anchor_right=.69 if s=="menu" else .90
 	title.text=heading
 	story.text=body
 	start.text=action
 	Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
 
 func begin():
-	if state!="paused":
+	if state=="lost":
+		eye.position=return_point
+		cycle=0
+		cue=-1
+		noise=0
+		hunter.hide()
+		set_platform_lights(0)
+	elif state!="paused":
 		reset_run()
 	state="playing"
 	panel.hide()
-	for widget in [objective,info,direction,act,pause_btn,stick]: widget.show()
+	for widget in [objective,info,direction,act,pause_btn,stick,creep]: widget.show()
 	if not DisplayServer.is_touchscreen_available():
 		Input.mouse_mode=Input.MOUSE_MODE_CAPTURED
 	sound("bell")
 
 func pause_game():
 	if state=="playing":
-		overlay("paused","SERVICE PAUSED","Your ticket is safe. Resume when you are ready.","RESUME")
+		overlay("paused","SERVICE PAUSED",["Find the radio desk. Dad scratched its frequency into the receiver.","Mara said to light Pier and Quay. Leave Tunnel dark.","Find the red tape on the bench beside the Saltwater poster.","Take the tape to platform 02. Decide who gets out."][stage],"RESUME")
 
 func _notification(what):
 	if what==NOTIFICATION_APPLICATION_FOCUS_OUT or what==NOTIFICATION_WM_GO_BACK_REQUEST:
 		pause_game()
 
+func toggle_creep():
+	sneaking=not sneaking
+	creep.text="Soft steps ✓" if sneaking else "Walk softly"
+
+func nearest_bench() -> float:
+	var closest=INF
+	for z in BENCHES:
+		closest=minf(closest,Vector2(eye.position.x+3.9,eye.position.z-z).length())
+	return closest
+
 func interact():
-	if state!="playing" or distance_to_target()>2.6:
+	if state!="playing":return
+	if stage==2 and nearest_bench()<=2.6 and distance_to_target()>2.6:
+		overlay("paused","EMPTY BENCH","Just old timetables. Mara said the tape was by the Saltwater poster. Look along the tiled wall.","KEEP LOOKING")
 		return
+	if distance_to_target()>2.6:return
+	state="console"
+	axis=Vector2.ZERO
+	left_id=-1
+	right_id=-1
+	Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
+	console.open_console(stage)
+
+func leave_console():
+	console.hide()
+	state="paused"
+	begin()
+
+func complete_console(choice:int):
+	console.hide()
 	if stage==3:
-		sound("end")
-		overlay("won","TICKET ACCEPTED","The doors close. On the platform, the inspector punches one final hole in the air.\nJourney time   %d:%02d" % [int(elapsed)/60,int(elapsed)%60],"RIDE AGAIN")
+		state="departure"
+		final_time=0.0
+		final_choice=choice
+		hunter.hide()
+		eye.position=Vector3(1.1,1.55,-3.0)
+		eye.look_at(Vector3(3.4,1.08,-8.5))
+		for w in [objective,info,direction,act,pause_btn,stick,creep]:w.hide()
+		sound("bell")
+		return
+	if stage==1:
+		for i in 3:route_lights[i].material_override=material("88edbd",true) if i!=1 else material("464d4c")
+	if stage==2:
+		tape.hide()
+		passengers.multimesh.visible_instance_count=1
+	return_point=eye.position
+	stage+=1
+	sound("punch")
+	update_target()
+	leave_console()
+
+func depart(dt:float):
+	final_time+=dt
+	if final_choice==1:
+		var count=clampi(1+int(final_time*3),1,12)
+		if passengers.multimesh.visible_instance_count!=count:
+			passengers.multimesh.visible_instance_count=count
+			if count%3==0:sound("punch")
+		eye.look_at(Vector3(3.4,1.08,-8.5-final_time*1.8))
 	else:
-		stage+=1
-		sound("punch")
-		update_target()
+		eye.position.z-=dt*.63
+	if final_time<4.2:return
+	var choice=final_choice
+	sound("end")
+	if choice==0:
+		overlay("won","TWO SEATS HOME","Mara steps onto the train with you. At dawn, Dad sets three cups on the table. From the kitchen radio, eleven strangers are still asking for the time.","PLAY AGAIN")
+	else:
+		overlay("won","END OF THE LINE","Twelve names crackle over the speakers. The inspector takes off his cap. His is the last name on the tape. At sunrise you and Mara walk home along a silent track.","PLAY AGAIN")
 
 func distance_to_target() -> float:
 	return Vector2(eye.position.x-ROUTE[stage].x,eye.position.z-ROUTE[stage].z).length()
@@ -303,12 +446,13 @@ func _input(e):
 	if state!="playing":
 		return
 	if e is InputEventKey and e.pressed and not e.echo:
+		if e.keycode==KEY_C: toggle_creep()
 		if e.keycode==KEY_E: interact()
 		if e.keycode==KEY_ESCAPE: pause_game()
 	if e is InputEventMouseMotion and Input.mouse_mode==Input.MOUSE_MODE_CAPTURED:
 		look_by(e.relative)
 	if e is InputEventScreenTouch and e.pressed:
-		if act.get_global_rect().has_point(e.position) or pause_btn.get_global_rect().has_point(e.position): return
+		if creep.get_global_rect().has_point(e.position) or act.get_global_rect().has_point(e.position) or pause_btn.get_global_rect().has_point(e.position): return
 		if e.position.x<ui.size.x*.48 and left_id==-1:
 			left_id=e.index
 			origin=e.position
@@ -325,13 +469,16 @@ func clear_at(x:float,z:float) -> bool:
 	return true
 
 func _physics_process(dt):
+	if state=="departure":
+		depart(dt)
+		return
 	if state!="playing": return
 	elapsed+=dt
 	var move=axis+Vector2(float(Input.is_key_pressed(KEY_D))-float(Input.is_key_pressed(KEY_A)),float(Input.is_key_pressed(KEY_S))-float(Input.is_key_pressed(KEY_W)))
 	yaw+=(float(Input.is_key_pressed(KEY_LEFT))-float(Input.is_key_pressed(KEY_RIGHT)))*dt*2.2
 	eye.rotation=Vector3(pitch,yaw,0)
 	move=move.limit_length()
-	var shift=Vector3(move.x,0,move.y).rotated(Vector3.UP,yaw)*3.55*dt
+	var shift=Vector3(move.x,0,move.y).rotated(Vector3.UP,yaw)*(1.25 if sneaking else 3.55)*dt
 	var before=eye.position
 	if clear_at(before.x+shift.x,before.z): eye.position.x+=shift.x
 	if clear_at(eye.position.x,before.z+shift.z): eye.position.z+=shift.z
@@ -350,9 +497,10 @@ func _physics_process(dt):
 		var angle=wrapf(atan2(-to_goal.x,-to_goal.z)-yaw,-PI,PI)
 		var arrow="◇" if absf(angle)<.32 else ("◀" if angle>0 else "▶")
 		direction.text="%s   %d m" % [arrow,ceili(distance)]
-		act.disabled=distance>2.6
+		act.disabled=(nearest_bench() if stage==2 else distance)>2.6
+		if stage==2: direction.text=""
 	if stage==0:
-		info.text="Left thumb moves   •   Drag right to look   •   Find the first punch"
+		info.text="Left thumb moves   •   Drag right to look   •   Follow the radio marker"
 		return
 	cycle=fmod(cycle+dt,13.0)
 	var phase=0 if cycle<7.5 else (1 if cycle<9.7 else 2)
@@ -367,15 +515,15 @@ func _physics_process(dt):
 			hunter.position.z=clampf(hunter.position.z,-24,24)
 			hunter.position.y=0
 		hunter.visible=phase>0
-	if phase==2 and walking:
+	if phase==2 and walking and not sneaking:
 		noise+=dt
 		hunter.position=hunter.position.move_toward(Vector3(eye.position.x,0,eye.position.z),dt*4)
 	else: noise=maxf(0,noise-dt*1.25)
 	if hunter.visible:
 		var face=Vector3(eye.position.x,0,eye.position.z)
 		if face.distance_to(hunter.position)>.04: hunter.look_at(face,Vector3.UP,true)
-	info.text=["CLEAR   •   Continue to the marker","BELL   •   Stop before inspection","INSPECTION   •   Stand still"][phase]
+	info.text=[("Search the benches beside the Saltwater poster" if stage==2 else "Line clear   •   Proceed"),"Bell   •   Switch to soft steps or stop","Inspection   •   Soft steps are safe"][phase]
 	if noise>.25: info.text="HE HEARD YOU   •   Stop moving"
 	if noise>1.2:
 		sound("end")
-		overlay("lost","FARE EVASION","The inspector takes your ticket. The station clock rolls back to 00:13.\nWatch for the amber warning and release the movement pad.","TRY AGAIN")
+		overlay("lost","COUNTED","The inspector pencils your name into his ledger. Mara rewinds the receiver. Try the crossing again. Stop or use soft steps when the bell rings.","RETRY CROSSING")

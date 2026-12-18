@@ -8,6 +8,10 @@ func run():
 	var game = load("res://Station.tscn").instantiate()
 	root.add_child(game)
 	await process_frame
+	var captures=OS.get_environment("STATION_CAPTURES")
+	if not captures.is_empty() and game.get("console")!=null:
+		for i in 8: await RenderingServer.frame_post_draw
+		root.get_texture().get_image().save_png(captures+"/title.png")
 	game.begin()
 	game.set_physics_process(false)
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)

@@ -1,6 +1,10 @@
 config_version=5
 [application]
-config/name="Last Stop: Night Service"
+config/name="Last Stop: Dead Air"
+config/icon="res://brand/launcher.png"
+boot_splash/image="res://brand/launcher.png"
+boot_splash/bg_color=Color(0.063,0.129,0.157,1)
+boot_splash/fullsize=false
 run/main_scene="res://Station.tscn"
 config/features=PackedStringArray("4.4", "GL Compatibility")
 [display]
