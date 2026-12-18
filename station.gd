@@ -1,8 +1,10 @@
 extends Node3D
 
-const CARRIAGE = preload("res://art/carriage.glb")
-const BENCH = preload("res://art/bench.glb")
-const VALIDATOR = preload("res://art/validator.glb")
+const PLATFORM = [preload("res://art/platform_0.glb"), preload("res://art/platform_1.glb"),
+	preload("res://art/platform_2.glb"), preload("res://art/platform_3.glb")]
+const SAMPLES = {"step": preload("res://audio/step.wav"), "bell": preload("res://audio/bell.wav"),
+	"watch": preload("res://audio/watch.wav"), "punch": preload("res://audio/punch.wav"),
+	"end": preload("res://audio/end.wav")}
 const INSPECTOR = preload("res://art/inspector.glb")
 const ROUTE = [Vector3(-3,0,0),Vector3(2,0,-19),Vector3(-3,0,17),Vector3(3,0,-6)]
 const NAMES = ["01   TICKET HALL","02   SIGNAL BOX","03   LOST PROPERTY","04   BOARD NIGHT SERVICE"]
@@ -23,7 +25,9 @@ var pause_btn = Button.new()
 var stick = Label.new()
 var target = Label3D.new()
 var hunter: Node3D
-var lamps: Array[MeshInstance3D] = []
+var lamps = MultiMeshInstance3D.new()
+var platform_material = ShaderMaterial.new()
+var marker_update = 0.0
 var obstacles: Array[Rect2] = []
 var state = "menu"
 var stage = 0
@@ -39,7 +43,7 @@ var axis = Vector2.ZERO
 var noise = 0.0
 var cue = -1
 var audio = AudioStreamPlayer.new()
-var samples = {}
+
 var materials = {}
 
 func material(color:String, glow:bool=false) -> StandardMaterial3D:
@@ -53,15 +57,37 @@ func material(color:String, glow:bool=false) -> StandardMaterial3D:
 		materials[key] = m
 	return materials[key]
 
-func box(at:Vector3, size:Vector3, color:String, glow:bool=false) -> MeshInstance3D:
-	var n = MeshInstance3D.new()
-	var mesh = BoxMesh.new()
-	mesh.size = size
-	n.mesh = mesh
-	n.material_override = material(color,glow)
-	add_child(n)
-	n.position = at
-	return n
+func set_platform_lights(phase:int):
+	lamps.material_override = material("ffac65" if phase else "c5f3e5", true)
+	var tint = Vector3(1, .78, .62) if phase else Vector3.ONE
+	platform_material.set_shader_parameter("inspection_tint", tint)
+
+func build_platform():
+	platform_material.shader = preload("res://art/platform.gdshader")
+	platform_material.set_shader_parameter("atlas",preload("res://art/station_atlas.jpg"))
+	for packed in PLATFORM:
+		var node = packed.instantiate()
+		add_child(node)
+		var meshes = node.find_children("*","MeshInstance3D",true,false)
+		if node is MeshInstance3D: meshes.append(node)
+		for mesh in meshes: mesh.material_override = platform_material
+	var tube = BoxMesh.new()
+	tube.size = Vector3(2.45,.065,.20)
+	var bank = MultiMesh.new()
+	bank.transform_format = MultiMesh.TRANSFORM_3D
+	bank.mesh = tube
+	bank.instance_count = 8
+	for i in bank.instance_count:
+		var z = -22 + i*6
+		bank.set_instance_transform(i,Transform3D(Basis.IDENTITY,Vector3(-.4,4.015,z)))
+		obstacles.append(Rect2(3.5,z-.43,.89,.86))
+	lamps.multimesh = bank
+	add_child(lamps)
+	for z in [-13,5,11]:
+		obstacles.append(Rect2(-4.59,z-1.4,1.34,2.8))
+	for i in range(3):
+		sign3(NAMES[i],ROUTE[i]+Vector3(0,2.12,0),0,.0045)
+		obstacles.append(Rect2(ROUTE[i].x-.61,ROUTE[i].z-.51,1.22,1.02))
 
 func model(scene:PackedScene, at:Vector3, angle:float=0) -> Node3D:
 	var node = scene.instantiate()
@@ -90,8 +116,8 @@ func _ready():
 	env.ambient_light_color=Color("#b8cacf")
 	env.ambient_light_energy=0.65
 	env.fog_enabled=true
-	env.fog_light_color=Color("#192c32")
-	env.fog_density=0.038
+	env.fog_light_color=Color("#203238")
+	env.fog_density=0.031
 	var world=WorldEnvironment.new()
 	world.environment=env
 	add_child(world)
@@ -100,36 +126,7 @@ func _ready():
 	light.light_color=Color("#cbd8c9")
 	light.light_energy=.72
 	add_child(light)
-	box(Vector3(0,-.36,0),Vector3(10,.72,52),"53636a")
-	box(Vector3(-5.3,1.8,0),Vector3(.6,4.4,52),"738585")
-	box(Vector3(-4.97,1.25,0),Vector3(.06,.16,52),"a14e3a")
-	box(Vector3(0,4.55,0),Vector3(11,.22,52),"25393c")
-	for z in [-26,26]:
-		box(Vector3(0,1.8,z),Vector3(10,4,.45),"425455")
-	for i in range(-25,26):
-		box(Vector3(0,.006,i),Vector3(10,.012,.024),"37494b")
-		box(Vector3(4.48,.02,i),Vector3(.19,.02,.92),"e8b657")
-		box(Vector3(7,-.63,i),Vector3(3.6,.17,.3),"4b4641")
-	for x in [6.5,8.1]:
-		box(Vector3(x,-.49,0),Vector3(.13,.18,62),"849191")
-	for z in range(-22,24,6):
-		box(Vector3(3.95,2.13,z),Vector3(.32,4.26,.38),"4f7273")
-		box(Vector3(3.95,1.48,z),Vector3(.34,.26,.4),"daaf64")
-		obstacles.append(Rect2(3.5,z-.43,.89,.86))
-		box(Vector3(0,4.22,z),Vector3(10,.25,.26),"354847")
-		lamps.append(box(Vector3(-.4,4.05,z),Vector3(2.45,.08,.2),"b4e4d6",true))
-		model(CARRIAGE,Vector3(7.3,-.35,z),PI)
-	for z in [-13,5,11]:
-		model(BENCH,Vector3(-3.9,0,z),PI/2)
-		obstacles.append(Rect2(-4.59,z-1.4,1.34,2.8))
-	for i in range(3):
-		model(VALIDATOR,ROUTE[i],0)
-		sign3(NAMES[i],ROUTE[i]+Vector3(0,2.12,0),0,.0045)
-		obstacles.append(Rect2(ROUTE[i].x-.61,ROUTE[i].z-.51,1.22,1.02))
-	for z in [-16,2,18]:
-		box(Vector3(-4.92,2.5,z),Vector3(.1,.85,4.3),"243d44")
-		sign3("K E S T R E L   Q U A Y",Vector3(-4.85,2.5,z),PI/2,.005)
-	box(Vector3(3.25,.04,-6),Vector3(2.5,.07,1.2),"af743e")
+	build_platform()
 	add_child(target)
 	target.billboard=BaseMaterial3D.BILLBOARD_ENABLED
 	target.pixel_size=.012
@@ -140,28 +137,12 @@ func _ready():
 	eye.current=true
 	eye.fov=76
 	add_child(audio)
-	for spec in [["step",74,.1],["bell",620,.46],["watch",134,.5],["punch",392,.23],["end",196,.9]]:
-		samples[spec[0]]=tone(spec[1],spec[2])
 	build_ui()
 	reset_run()
 	overlay("menu","LAST STOP","Your ticket has three empty punches. The last train leaves from Kestrel Quay.\nFind the amber markers. When the inspector checks the platform, stand still.","ENTER THE STATION")
 
-func tone(hz:float,duration:float) -> AudioStreamWAV:
-	var w=AudioStreamWAV.new()
-	w.format=AudioStreamWAV.FORMAT_16_BITS
-	w.mix_rate=22050
-	var bytes=PackedByteArray()
-	var n=int(w.mix_rate*duration)
-	bytes.resize(n*2)
-	for i in n:
-		var t=float(i)/w.mix_rate
-		var wave=sin(TAU*hz*t)+.24*sin(TAU*hz*2.01*t)
-		bytes.encode_s16(i*2,int(8000*wave*exp(-4*t/duration)*minf(1,t*100)))
-	w.data=bytes
-	return w
-
 func sound(key:String):
-	audio.stream=samples[key]
+	audio.stream=SAMPLES[key]
 	audio.play()
 
 func layout(n:Control, parent:Control, anchors:Vector4, offsets:Vector4):
@@ -217,7 +198,18 @@ func build_ui():
 	pause_btn.text="Pause"
 	pause_btn.pressed.connect(pause_game)
 	layout(panel,ui,Vector4(0,0,1,1),Vector4.ZERO)
-	panel.color=Color(.025,.061,.071,.88)
+	panel.color=Color.WHITE
+	var fade = Gradient.new()
+	fade.set_color(0,Color(.018,.043,.05,.97))
+	fade.set_color(1,Color(.018,.043,.05,.24))
+	var texture = GradientTexture2D.new()
+	texture.gradient=fade
+	texture.fill_to=Vector2(1,0)
+	var backdrop = TextureRect.new()
+	backdrop.texture=texture
+	backdrop.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	layout(backdrop,panel,Vector4(0,0,1,1),Vector4.ZERO)
+	panel.color=Color(0,0,0,0)
 	var tag=Label.new()
 	layout(tag,panel,Vector4(.1,.12,.9,.21),Vector4.ZERO)
 	label(tag,17,AMBER)
@@ -239,6 +231,8 @@ func reset_run():
 	yaw=0
 	pitch=0
 	cue=-1
+	marker_update=0
+	set_platform_lights(0)
 	eye.position=Vector3(0,1.63,22)
 	eye.rotation=Vector3.ZERO
 	hunter.position=Vector3(0,0,-17)
@@ -257,6 +251,7 @@ func overlay(s:String,heading:String,body:String,action:String):
 	right_id=-1
 	axis=Vector2.ZERO
 	panel.show()
+	for widget in [objective,info,direction,act,pause_btn,stick]: widget.hide()
 	title.text=heading
 	story.text=body
 	start.text=action
@@ -267,6 +262,7 @@ func begin():
 		reset_run()
 	state="playing"
 	panel.hide()
+	for widget in [objective,info,direction,act,pause_btn,stick]: widget.show()
 	if not DisplayServer.is_touchscreen_available():
 		Input.mouse_mode=Input.MOUSE_MODE_CAPTURED
 	sound("bell")
@@ -346,11 +342,15 @@ func _physics_process(dt):
 			step_clock=0
 			if not audio.playing: sound("step")
 	eye.position.y=1.63+.023*sin(step_clock*TAU/.49) if walking else 1.63
-	var to_goal:Vector3=ROUTE[stage]-eye.position
-	var angle=wrapf(atan2(-to_goal.x,-to_goal.z)-yaw,-PI,PI)
-	var arrow="◇" if absf(angle)<.32 else ("◀" if angle>0 else "▶")
-	direction.text="%s   %d m" % [arrow,ceili(distance_to_target())]
-	act.disabled=distance_to_target()>2.6
+	marker_update -= dt
+	if marker_update <= 0:
+		marker_update = .08
+		var distance = distance_to_target()
+		var to_goal:Vector3=ROUTE[stage]-eye.position
+		var angle=wrapf(atan2(-to_goal.x,-to_goal.z)-yaw,-PI,PI)
+		var arrow="◇" if absf(angle)<.32 else ("◀" if angle>0 else "▶")
+		direction.text="%s   %d m" % [arrow,ceili(distance)]
+		act.disabled=distance>2.6
 	if stage==0:
 		info.text="Left thumb moves   •   Drag right to look   •   Find the first punch"
 		return
@@ -359,7 +359,7 @@ func _physics_process(dt):
 	if phase!=cue:
 		cue=phase
 		if phase>0: sound("watch" if phase==2 else "bell")
-		for lamp in lamps: lamp.material_override=material("ff9d5b" if phase else "b4e4d6",true)
+		set_platform_lights(phase)
 		if phase==1:
 			var forward=Vector3(-sin(yaw),0,-cos(yaw))
 			hunter.position=eye.position+forward*6
@@ -373,7 +373,7 @@ func _physics_process(dt):
 	else: noise=maxf(0,noise-dt*1.25)
 	if hunter.visible:
 		var face=Vector3(eye.position.x,0,eye.position.z)
-		if face.distance_to(hunter.position)>.04: hunter.look_at(face)
+		if face.distance_to(hunter.position)>.04: hunter.look_at(face,Vector3.UP,true)
 	info.text=["CLEAR   •   Continue to the marker","BELL   •   Stop before inspection","INSPECTION   •   Stand still"][phase]
 	if noise>.25: info.text="HE HEARD YOU   •   Stop moving"
 	if noise>1.2:

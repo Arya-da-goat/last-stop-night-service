@@ -73,6 +73,20 @@ part('face',(0,0,1.99),(.42,.37,.53),'black','sphere')
 part('cap brim',(0,-.07,2.19),(.58,.56,.08),'iron','sphere')
 part('cap',(0,0,2.25),(.48,.42,.17),'coat','sphere')
 part('ticket punch',(-.43,-.04,.85),(.12,.13,.18),'ticket')
+# The inspection lamp and cap badge identify the figure at a distance.
+for x in (-.28,.28):
+    part('epaulet',(x,-.015,1.66),(.25,.28,.075),'iron')
+for x in (-.105,.105):
+    for z in (1.12,1.29,1.46):
+        part('uniform button',(x,-.215,z),(.045,.040,.045),'stripe','sphere')
+part('cap badge',(0,-.204,2.25),(.099,.025,.085),'stripe','sphere')
+part('collar',(0,-.02,1.76),(.47,.34,.18),'iron','cone')
+part('lantern handle',(.43,-.02,.8),(.05,.045,.18),'iron')
+part('lantern crown',(.43,-.02,.70),(.23,.21,.08),'iron','cone')
+part('amber lens',(.43,-.02,.57),(.17,.16,.22),'ticket','sphere')
+part('lantern foot',(.43,-.02,.45),(.22,.20,.06),'iron')
+for x in (.34,.52):
+    part('lantern guard',(x,-.02,.57),(.022,.035,.22),'iron')
 finish('inspector')
 for i,o in enumerate(bpy.context.scene.objects):
     o.hide_set(False)

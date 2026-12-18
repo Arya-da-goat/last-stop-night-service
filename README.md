@@ -11,3 +11,11 @@ Play in landscape. Drag the left half to move and the right half to look. Use Pu
 Open project.godot in Godot 4.4.1 or newer. The compatibility renderer targets mobile hardware. The four original Blender models are in tools/StationModels.blend. Their lightweight glTF exports are in art. To regenerate them, run `blender -b -P tools/model_station.py` from the project root.
 
 The Android workflow builds from the official Godot template, verifies the APK signature and publishes an ARM APK. Each hosted runner uses a debug signing key. A subsequent build may require uninstalling the previous build before installation.
+
+## Version 1.1
+
+The four platform cells share a material atlas. Original Blender meshes, tiled walls, tactile paving and station artwork are baked before packaging. Lantern and uniform details are editable in the inspector model. Each inspection changes a shared colour tint and the instanced fluorescent tubes. Audio cues are precomputed.
+
+To rebuild assets after editing: run the Blender script above, then `python tools/bake_platform.py`. To regenerate the artwork, run `python tools/station_atlas.py` with Pillow and DejaVu fonts installed. `python tools/bake_cues.py` rebuilds the sound files. The checked-in assets are ready to import directly in Godot.
+
+The build renders three fixed camera views of version 1.0 and the current commit with software OpenGL at 960 × 540. The Actions log records median draw calls, median frame time and 95th-percentile frame time over 100 frames per shot after warmup. Measurements apply to that runner. The APK uses a release-mode engine with a development signature.

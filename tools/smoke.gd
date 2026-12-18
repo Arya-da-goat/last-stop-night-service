@@ -45,4 +45,8 @@ func run():
 	g.begin()
 	assert(g.state=="playing" and g.stage==0)
 	print("PASS: touch movement, interaction range, four objectives, both endings, freeze, restart, pause.")
+	g.audio.stop()
+	g.queue_free()
+	await process_frame
+	await process_frame
 	quit()
